@@ -1,0 +1,21 @@
+rule,variant,bump,thresholds,how
+fit max3 10/15/25/35,max3,False,"(10, 15, 25, 35)",closest-bias
+fit max3 +PoP bump 10/15/30/35,max3,True,"(10, 15, 30, 35)",closest-bias
+fit max3_sm 10/15/25/35,max3_sm,False,"(10, 15, 25, 35)",closest-bias
+fit max3_sm +PoP bump 10/15/30/35,max3_sm,True,"(10, 15, 30, 35)",closest-bias
+fit max3_n5 10/15/25/35,max3_n5,False,"(10, 15, 25, 35)",closest-bias
+fit max3_n5 +PoP bump 10/20/40/45,max3_n5,True,"(10, 20, 40, 45)",closest-bias
+fit ind3 15/25/35/50,ind3,False,"(15, 25, 35, 50)",closest-bias
+fit ind3 +PoP bump 15/25/45/50,ind3,True,"(15, 25, 45, 50)",closest-bias
+fit ind3_sm 15/25/40/50,ind3_sm,False,"(15, 25, 40, 50)",closest-bias
+fit ind3_sm +PoP bump 15/25/40/45,ind3_sm,True,"(15, 25, 40, 45)",closest-bias
+fit ind3_n5 15/25/40/55,ind3_n5,False,"(15, 25, 40, 55)",bias-ok
+fit ind3_n5 +PoP bump 15/30/60/65,ind3_n5,True,"(15, 30, 60, 65)",closest-bias
+fit p6 10/20/30/40,p6,False,"(10, 20, 30, 40)",closest-bias
+fit p6 +PoP bump 10/20/35/40,p6,True,"(10, 20, 35, 40)",closest-bias
+fit p6_sm 10/20/30/40,p6_sm,False,"(10, 20, 30, 40)",closest-bias
+fit p6_sm +PoP bump 10/20/35/40,p6_sm,True,"(10, 20, 35, 40)",closest-bias
+fit p6_n5 15/25/35/45,p6_n5,False,"(15, 25, 35, 45)",closest-bias
+fit p6_n5 +PoP bump 15/25/50/55,p6_n5,True,"(15, 25, 50, 55)",closest-bias
+fit p6_n9 15/25/40/55,p6_n9,False,"(15, 25, 40, 55)",bias-ok
+fit p6_n9 +PoP bump 15/25/45/50,p6_n9,True,"(15, 25, 45, 50)",closest-bias

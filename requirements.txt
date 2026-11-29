@@ -10,4 +10,5 @@ numcodecs  # rk.truth.era5 (ARCO zarr chunks)
 scikit-learn
 joblib
 h5py
+pygrib  # rk.nbm (NBM Oceanic GRIB records)
 torch  # studies/2026-10-17-hf-satellite/learn.py (CPU wheel: --index-url https://download.pytorch.org/whl/cpu)

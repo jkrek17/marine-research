@@ -243,3 +243,14 @@ Pure numpy on already-pulled MSLP and wind; no network. Lows come from `rk.bomb.
 - `merge_segments(fronts, join_nm=30) -> fronts`: joins same-type segments whose ends are within join_nm (reversing as needed); returns only `type`, `lat`, `lon`.
 - `distance_nm(lat1, lon1, lat2, lon2)`: great-circle nautical miles, vectorised.
 - `parse(text) -> list[dict]`: pure parser behind the above (no network), one analysis per valid time, sorted.
+
+## rk/glm.py (GOES GLM lightning, AWS)
+- `SATS = {"east": ("noaa-goes19", "G19", -75.2), "west": ("noaa-goes18", "G18", -137.0)}` (bucket, file id, sub-satellite longitude).
+- `flashes(sat, start, hours, workers=32) -> {"lat", "lon", "n_files"} | None`: quality-flag-0 flashes (L2 LCFA) with scan start in [start, start + hours); None when fewer than 90% of the expected 20 s files exist. Cached as `CACHE/glm/{sat}/{YYYYMMDDHH}_{hours:02d}h.npz` (about 1-3 MB per 6 h; the raw files, ~330 MB per 6 h for both satellites, are not kept).
+- `read_flashes(blob) -> (lat, lon)`, `file_start(key) -> datetime | None`, `view_ok(sat, lat, lon, max_deg=60) -> bool array` (within 60 great-circle degrees of the sub-satellite point and 54S-54N).
+- GLM sees total lightning; detection is lower by day.
+
+## rk/nbm.py (National Blend of Models, Oceanic domain, AWS)
+- `record(cycle, step, match, product="core") -> float32 [1817, 2517] | None`: one GRIB record by idx text prefix (e.g. `"TSTM:surface:18-21 hour acc fcst:probability forecast"`, or `"APCP:surface:18-24 hour acc fcst:prob >0.254"` with `product="qmd"`), byte-range read from `noaa-nbm-grib2-pds`, decoded with pygrib.
+- Grid: Mercator, 10 km at the equator; `lat()` rows south to north (30.4S..80.4N); `lon360()` columns from 129.9E eastward, continuous (past 360 for 0..10.7E). `url(cycle, step, product)`.
+- Core files carry TSTM 1/3/6/12 h chances hourly and VIS; qmd files carry APCP exceedance chances and quantiles (6 h).
