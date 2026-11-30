@@ -56,6 +56,18 @@ On held-out weeks, every coverage word then covers 0.98-1.16x the water GOES lig
 - **What the sample does not cover.** Seasons and regions were not tuned separately, and only lead 18-24 h was tested. The neighbourhood is in grid cells tuned on NBM's 10 km cells; if Jason's GFE grid spacing differs, the size should scale.
 - **No intensity test.** NBM Oceanic has no field that can be verified as a severe cue, so the QPF-based "+" on thunder is off by default.
 
+## Follow-ups (2026-11-30)
+**Small patches can be folded away at no cost.** Applying the default rule and then folding every patch of one word smaller than 25 grid cells into its surroundings (`speck.py`, `speck.csv`):
+- thunder patches per window fall from 78.9 to 47.2 (Atlantic) and 38.4 to 25.8 (Pacific) on held-out weeks;
+- thunder catch is unchanged (0.501 / 0.405), and no word's area moves by more than 0.03.
+NBM_Wx now does this by default (slider, 0 = off). Held-out rows are a check, not a blind test.
+
+**NBM's own thunder coverage (THUNC) is no better than the default rule** (`thunc.py`, `thunc.csv`).
+- THUNC is a 1-h category (isolated, few, scattered, numerous; no widespread) posted every 3 h, so a 6-h window has two; the higher was used.
+- Read as named, held-out Atlantic / Pacific: thunder area 0.72 / 0.67 of GLM, Num 0.17 / 0.04, Wide never; catch 39% / 28% against 50% / 40% for the default rule.
+- Read one word up (scattered = Num, numerous = Wide): Num 2.3 / 2.7x, Wide 0.24 / 0.11x, and no Scattered at all.
+- So THUNC is not offered in the tool. (Default-rule numbers in this table differ from the main table by up to 0.06 because the main study rounded chances to whole percent before classifying.)
+
 ## Checks
 - **Independent recompute:** a second agent rebuilt the held-out tables from the saved histograms using only the spec, for today's settings, the NBM 6-h rule and the default either-window rule, including the "observed none" shares. Every number matched to three decimals.
 - **Review panel:**
