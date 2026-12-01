@@ -221,10 +221,10 @@ def test_thermal_contrast_cold():
     # the same front drawn in the other direction gives the same answer (the warm side is found, not assumed)
     c2 = FL.thermal_contrast([pts[::-1]], te, u, v, LAT_N, LON_W)
     assert abs(c2["dte"] - c["dte"]) < 1e-6 and abs(c2["turn"] - c["turn"]) < 1e-6
-    h = FL.hint("cold", [pts], {"te850": te, "u10": u, "v10": v}, LAT_N, LON_W)
-    assert h.startswith("Cold front: 850 hPa theta-e falls 16 K") and "veers 90 deg" in h, h
+    h = FL.hint("cold", [pts], {"th925": te, "u10": u, "v10": v}, LAT_N, LON_W)
+    assert h.startswith("Cold front: 925 hPa theta falls 16 K") and "veers 90 deg" in h, h
     # backing wind gives a warm-front style line
-    h2 = FL.hint("warm", [pts], {"te850": te, "u10": v, "v10": u}, LAT_N, LON_W)
+    h2 = FL.hint("warm", [pts], {"th925": te, "u10": v, "v10": u}, LAT_N, LON_W)
     assert "backs" in h2 or "veers" in h2
 
 
@@ -246,23 +246,23 @@ def test_convergence():
 def test_weak_signals_not_quoted():
     pts = [[55.0 - 0.2 * i, 310.0] for i in range(66)]
     zero = grid_field(lambda la, lo: 0.0 * la)
-    # no theta-e step, no wind turn: the generic line, with no numbers
+    # no 925 theta step, no wind turn: the generic line, with no numbers
     te_flat = grid_field(lambda la, lo: 285.0 + 0 * la)
     wind = grid_field(lambda la, lo: 10.0 + 0 * la)
-    h = FL.hint("cold", [pts], {"te850": te_flat, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W)
+    h = FL.hint("cold", [pts], {"th925": te_flat, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W)
     assert h == FL.GENERIC_HINT["cold"], h
-    assert FL.hint("warm", [pts], {"te850": te_flat + 0.0, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W) == FL.GENERIC_HINT["warm"]
-    # a 12 K step with no turn quotes theta-e only; a 90 deg turn with no step quotes the wind only
+    assert FL.hint("warm", [pts], {"th925": te_flat + 0.0, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W) == FL.GENERIC_HINT["warm"]
+    # a 12 K step with no turn quotes 925 theta only; a 90 deg turn with no step quotes the wind only
     te_step = grid_field(lambda la, lo: 285.0 + 12.0 / (1 + np.exp(-(lo - 310.0) / 0.3)))
-    h = FL.hint("cold", [pts], {"te850": te_step, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W)
-    assert "theta-e" in h and "10 m wind" not in h, h
+    h = FL.hint("cold", [pts], {"th925": te_step, "u10": wind, "v10": zero, "msl": zero}, LAT_N, LON_W)
+    assert "925 hPa theta" in h and "10 m wind" not in h, h
     turn = grid_field(lambda la, lo: np.where(lo < 310.0, 10.0, 0.0))
     turnv = grid_field(lambda la, lo: np.where(lo < 310.0, 0.0, 10.0))
-    h = FL.hint("cold", [pts], {"te850": te_flat, "u10": turn, "v10": turnv, "msl": zero}, LAT_N, LON_W)
-    assert "theta-e" not in h and "10 m wind" in h, h
+    h = FL.hint("cold", [pts], {"th925": te_flat, "u10": turn, "v10": turnv, "msl": zero}, LAT_N, LON_W)
+    assert "925 hPa theta" not in h and "10 m wind" in h, h
     # weak convergence (under 0.5) on an occluded front: generic line
     u = grid_field(lambda la, lo: -0.05 * np.tanh((lo - 310.0) / 1.0))
-    assert FL.hint("occluded", [pts], {"u10": u, "v10": zero, "msl": zero, "te850": zero}, LAT_N, LON_W) == FL.GENERIC_HINT["occluded"]
+    assert FL.hint("occluded", [pts], {"u10": u, "v10": zero, "msl": zero, "th925": zero}, LAT_N, LON_W) == FL.GENERIC_HINT["occluded"]
 
 
 def test_conv_contrast_and_occluded_hint():
@@ -271,7 +271,7 @@ def test_conv_contrast_and_occluded_hint():
     r = FL.conv_contrast([pts], cv, LAT_N, LON_W)
     assert 2.5 < r["on"] <= 3.0 and abs(r["around"]) < 0.1 and r["excess"] > 2.4
     u = grid_field(lambda la, lo: -3.0 * np.tanh((lo - 310.0) / 1.0))      # winds meet along 310E
-    h = FL.hint("occluded", [pts], {"u10": u, "v10": u * 0, "msl": u * 0, "te850": u * 0}, LAT_N, LON_W)
+    h = FL.hint("occluded", [pts], {"u10": u, "v10": u * 0, "msl": u * 0, "th925": u * 0}, LAT_N, LON_W)
     assert "10 m convergence" in h and "700" not in h, h
 
 

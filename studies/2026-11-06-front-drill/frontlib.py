@@ -414,7 +414,7 @@ def isobar_angle(fronts_pts, msl, lat_n, lon_w, res=0.5, min_grad=0.05):
     return {"angle": float(np.mean(ang)), "grad": float(np.mean(gr)), "n": int(len(ang))}
 
 
-HINT_MIN_DTE = 3.0      # K: quote the 850 hPa theta-e contrast only from this
+HINT_MIN_DTE = 1.5      # K: quote the 925 hPa theta contrast only from this (3.0 on 850 hPa theta-e until 2026-12-01; 1.5 keeps the share quoted: cold 78% vs 82%, warm 86% vs 78%)
 HINT_MIN_TURN = 20.0    # deg: quote the 10 m wind turn only from this
 HINT_MIN_CONV = 0.5     # 1e-5 per s: quote the convergence contrast only from this
 GENERIC_HINT = {
@@ -426,10 +426,10 @@ GENERIC_HINT = {
 
 def hint(typ, fronts_pts, fields, lat_n, lon_w):
     """One line for the reveal about this case's fronts of one type, numbers from the fields
-    (fields: dict with msl, te850, u10, v10 on the box grid), or None when they cannot be computed. A signal is quoted only
+    (fields: dict with msl, th925, u10, v10 on the box grid), or None when they cannot be computed. A signal is quoted only
     when it is strong enough to teach from (HINT_MIN_*); a front with none of them gets the short generic line."""
     if typ in ("cold", "warm"):
-        c = thermal_contrast(fronts_pts, fields["te850"], fields["u10"], fields["v10"], lat_n, lon_w)
+        c = thermal_contrast(fronts_pts, fields["th925"], fields["u10"], fields["v10"], lat_n, lon_w)
         if c is None:
             return None
         te = abs(c["dte"]) >= HINT_MIN_DTE
@@ -439,8 +439,8 @@ def hint(typ, fronts_pts, fields, lat_n, lon_w):
         name = "Cold front" if typ == "cold" else "Warm front"
         parts = []
         if te:
-            parts.append(("850 hPa theta-e falls %.0f K from the warm side to the cold side (%.0f to %.0f K, 150 km either side)"
-                          if typ == "cold" else "850 hPa theta-e is %.0f K higher on the warm side (%.0f against %.0f K, 150 km either side)")
+            parts.append(("925 hPa theta falls %.0f K from the warm side to the cold side (%.0f to %.0f K, 150 km either side)"
+                          if typ == "cold" else "925 hPa theta is %.0f K higher on the warm side (%.0f against %.0f K, 150 km either side)")
                          % (c["dte"], c["te_warm"], c["te_cold"]))
         if turn:
             parts.append("the 10 m wind %s %d deg going from the warm side to the cold side"
