@@ -71,9 +71,9 @@
       return S[S.length - 1][1];
     };
   }
-  var TE_STEP = 3;
-  var teRamp = rampFn([[255, '#2a2f8f'], [270, '#3a73c4'], [280, '#74c4d4'], [288, '#b9e2a8'], [296, '#f7efa0'], [304, '#fbc060'], [312, '#ee7a3a'], [322, '#c0282b'], [335, '#6a1456']]);
-  var teFill = function (v) { return teRamp(Math.floor(v / TE_STEP) * TE_STEP + TE_STEP / 2); };   // banded every 3 K
+  var TH_STEP = 2, TH_LO = 260, TH_HI = 312;   // 925 hPa theta (Jason 2026-12-01: replaced 850 hPa theta-e); deck 0.5-99.5% 268-307 K
+  var thRamp = rampFn([[264, '#2a2f8f'], [272, '#3a73c4'], [278, '#74c4d4'], [284, '#b9e2a8'], [290, '#f7efa0'], [295, '#fbc060'], [300, '#ee7a3a'], [305, '#c0282b'], [311, '#6a1456']]);
+  var thFill = function (v) { return thRamp(Math.floor(v / TH_STEP) * TH_STEP + TH_STEP / 2); };   // banded every 2 K
   var DP_MAX = 6;
   var dpFill = function (v) {   // diverging, 1 hPa bands: falls red, rises blue; |change| under 1 hPa left clear
     var a = Math.abs(v); if (a < 1) return null;
@@ -94,10 +94,10 @@
       note: 'Solid black: MSLP every 4 hPa. Dashed: 1000-500 hPa thickness every 6 dam (blue cold, red warm; 540 heavy). Barbs: GFS 10 m wind in knots.' },
     { id: 'img', label: 'Imagery', name: 'Satellite imagery + MSLP', sat: true,
       note: 'Black and white contours: MSLP every 4 hPa.' },
-    { id: 'te850', label: '850 theta-e', name: '850 hPa equivalent potential temperature', key: 'te850', fill: teFill,
-      legend: { title: '850 hPa theta-e (K), bands of 3 K', lo: 255, hi: 342, step: 3, every: 15, color: teFill },
-      contours: [{ key: 'te850', step: 3, width: function (l) { return l % 15 === 0 ? 1.2 : 0.6; }, color: 'rgba(50,25,10,.75)', label: true, fmt: f0, minGap: 170, only: function (l) { return l % 6 === 0; } }],
-      note: 'Thin: MSLP every 4 hPa. Brown contours: theta-e every 3 K; a front is a tight packing of them, and analysts draw it on the warm edge of that packing.' },
+    { id: 'th925', label: '925 theta', name: '925 hPa potential temperature', key: 'th925', fill: thFill,
+      legend: { title: '925 hPa theta (K), bands of 2 K', lo: TH_LO, hi: TH_HI, step: 2, every: 10, color: thFill },
+      contours: [{ key: 'th925', step: 2, width: function (l) { return l % 10 === 0 ? 1.2 : 0.6; }, color: 'rgba(50,25,10,.75)', label: true, fmt: f0, minGap: 170, only: function (l) { return l % 4 === 0; } }],
+      note: 'Thin: MSLP every 4 hPa. Brown contours: 925 hPa theta every 2 K; a front is a tight packing of them, and analysts draw it on the warm edge of that packing.' },
     { id: 'conv', label: '10 m convergence', name: 'GFS 10 m convergence + MSLP + 10 m wind', key: 'conv', fill: convFill, barbs: true,
       legend: { title: '10 m convergence (1e-5 per s): warm converging, cool diverging; bands of 1', lo: -CONV_MAX, hi: CONV_MAX, step: 1, every: 2, color: function (v) { return convFill(v); }, mid: true },
       note: 'Warm colours: 10 m wind converging; cool: diverging (GFS analysis, 1e-5 per s, lightly smoothed). Black: MSLP every 4 hPa; barbs: GFS 10 m wind. A front is a narrow line of convergence along the wind shift, strongest ahead of a cold front and along an occlusion near the low.' },
@@ -1068,7 +1068,7 @@
     var dh = '<h3>What to look for in this case</h3>';
     types.forEach(function (t) { var hint = cur.c.hints && cur.c.hints[t]; if (hint) dh += '<div class="hintrow" style="--c:' + FT[t].c + '"><b>' + FT[t].name + '.</b> ' + hint + '</div>'; });
     if (cur.triple) dh += '<div class="hintrow" style="--c:#111"><b>Triple point</b> (ringed): occluded, cold and warm fronts meet here.</div>';
-    dh += '<p class="fine">Analysts put a front on the warm edge of the temperature change and at the wind shift, so expect your line on that edge rather than in the middle of the theta-e gradient.</p>';
+    dh += '<p class="fine">Analysts put a front on the warm edge of the temperature change and at the wind shift, so expect your line on that edge rather than in the middle of the 925 theta gradient.</p>';
     dh += '<p class="fine">Thick outlined lines: the analysis (OPC / WPC / NHC) for the system in the ring. ' + (nOther ? 'Thin grey lines and L: other systems, not scored. ' : '') + 'Thinner coloured lines: yours. Red L: analysed low.</p>';
     d.innerHTML = dh;
   }

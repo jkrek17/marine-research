@@ -1,6 +1,6 @@
 """Front drill, step 2: the deck (format in design.md, "Deck format") for every case in picked.csv.
 
-    python3 build_deck.py [--out <deck folder>] [--workers 4] [--limit N] [--manifest-only]
+    python3 build_deck.py [--out <deck folder>] [--workers 4] [--limit N] [--manifest-only] [--th925] [--rehint]
 
 Per case, a 25 x 40 deg box at 0.5 deg centred on the analysed low: GFS f000 maps through rk.fetch.gfs_global
 (our own `want`, the pattern drill's DRILL plus 700 hPa and 10 m), 3 h MSLP change against the previous cycle's f003,
@@ -48,10 +48,11 @@ EDGE_FRAC = 0.15            # ASCAT must cover this share of the box water
 ID_PREFIX = "g"             # the second deck (both basins); the first deck's f0001... files stay on disk, out of the manifest
 
 WANT = {"PRMSL:mean sea level": "msl", "HGT:1000 mb": "z1000", "HGT:500 mb": "z500",
-        "TMP:850 mb": "t850", "RH:850 mb": "rh850", "TMP:700 mb": "t700", "RH:700 mb": "rh700",
+        "TMP:850 mb": "t850", "RH:850 mb": "rh850", "TMP:925 mb": "t925", "TMP:700 mb": "t700", "RH:700 mb": "rh700",
         "UGRD:10 m above ground": "u10", "VGRD:10 m above ground": "v10",
         "UGRD:250 mb": "u250", "VGRD:250 mb": "v250", "LAND:surface": "land", "ICEC:surface": "ice"}
 WANT_P = {"PRMSL:mean sea level": "msl"}
+WANT_925 = {"TMP:925 mb": "t925"}     # --th925: the one record the 850 theta-e -> 925 theta switch (Jason 2026-12-01) needed
 
 # key, name, units, offset, scale (value = offset + scale x byte, byte 0..254, 255 missing)
 FIELDS = [
@@ -59,13 +60,14 @@ FIELDS = [
     ("thk", "1000-500 hPa thickness", "dam", 470.0, 0.5),
     ("u10", "10 m wind, east component", "m/s", -40.0, 0.32),
     ("v10", "10 m wind, north component", "m/s", -40.0, 0.32),
-    ("te850", "850 hPa equivalent potential temperature", "K", 240.0, 0.5),
+    ("te850", "850 hPa equivalent potential temperature", "K", 240.0, 0.5),    # the page's theta view until 2026-12-01
     ("te700", "700 hPa equivalent potential temperature", "K", 240.0, 0.5),
     ("dp3", "3 h MSLP change", "hPa", -12.7, 0.1),
     ("wspd250", "250 hPa wind speed", "kt", 0.0, 1.0),
     ("ascat_spd", "ASCAT wind speed (255 unseen)", "kt", 0.0, 1.0),
     ("ascat_dir", "ASCAT wind direction from (255 unseen)", "deg", 0.0, 2.0),
     ("land", "Land or sea ice", "0/1", 0.0, 1.0),
+    ("th925", "925 hPa potential temperature", "K", 240.0, 0.5),      # appended 2026-12-01 (Jason: 925 theta replaces 850 theta-e on the page)
 ]
 BIN_SIZE = len(FIELDS) * NY * NX
 _lock = threading.Lock()
@@ -89,6 +91,11 @@ def gfs_bytes(valid, step, want):
     return n
 
 
+def th925_box(t925):
+    """925 hPa temperature (K) on the box with its margin -> potential temperature (K), smoothed like the other fields."""
+    return diag.smooth(diag.theta(t925, 925.0), 1.0)
+
+
 def maps(g, gp, lat_n, lon_w):
     """GFS dicts (T f000, previous cycle f003 or None) -> ({key: [NY, NX] float, NaN missing}, land bool).
     Smoothed on the 0.25 deg grid with the margin, then every second cell, like the drill."""
@@ -97,10 +104,11 @@ def maps(g, gp, lat_n, lon_w):
     msl = diag.smooth(c["msl"] / 100.0, 1.0)
     z1000, z500 = diag.smooth(c["z1000"], 2.0), diag.smooth(c["z500"], 2.0)
     te850 = diag.smooth(diag.theta_e(c["t850"], c["rh850"], 850.0), 1.0)
+    th925 = th925_box(c["t925"])
     te700 = diag.smooth(diag.theta_e(c["t700"], c["rh700"], 700.0), 1.0)
     out = {"msl": msl, "thk": (z500 - z1000) / 10.0,
            "u10": diag.smooth(c["u10"], 1.0), "v10": diag.smooth(c["v10"], 1.0),
-           "te850": te850, "te700": te700,
+           "te850": te850, "te700": te700, "th925": th925,
            "wspd250": np.hypot(diag.smooth(c["u250"], 2.0), diag.smooth(c["v250"], 2.0)) * KT}
     if gp is not None:
         mp = diag.smooth(gp["msl"][np.ix_(rows, cols)].astype(float) / 100.0, 1.0)
@@ -324,7 +332,7 @@ def rehint(out):
             continue
         raw = np.frombuffer((out / (c["id"] + ".bin")).read_bytes(), np.uint8)
         fld = {}
-        for key in ("msl", "te850", "u10", "v10"):
+        for key in ("msl", "th925", "u10", "v10"):
             k, f = ix[key]
             b = raw[k * ny * nx:(k + 1) * ny * nx].reshape(ny, nx)
             fld[key] = np.where(b == 255, np.nan, f["offset"] + f["scale"] * b)
@@ -342,6 +350,54 @@ def rehint(out):
     print("rehinted %d hints in %s: %d changed" % (n, p, changed))
 
 
+def swap925(out, workers):
+    """2026-12-01 (Jason: "925 theta instead of 850"): append 925 hPa potential temperature (the last field) to every
+    built g case's .bin, downloading only GFS f000 TMP:925 mb (one record per analysis time, ~0.86 MB), and add th925
+    to work/<id>.npz. Fields are appended, never reordered or dropped: te850 stays in the .bin for the agent-fronts
+    study. Resumable: a case whose .bin is already full size and whose npz holds th925 is skipped. Run --manifest-only
+    afterwards so the manifest's field list and hints follow."""
+    slot = [k for k, *_ in FIELDS].index("th925")
+    sl = (slice(MARGIN, -MARGIN), slice(MARGIN, -MARGIN))
+    by_time = {}
+    for pj in sorted(WORK.glob(ID_PREFIX + "*.json")):
+        rec = json.loads(pj.read_text())
+        if not (out / (rec["id"] + ".bin")).exists():
+            continue
+        with np.load(WORK / (rec["id"] + ".npz")) as z:
+            if "th925" in z.files and (out / (rec["id"] + ".bin")).stat().st_size == BIN_SIZE:
+                continue
+        by_time.setdefault(rec["src"].split()[0], []).append(rec)
+    print("th925: %d cases at %d analysis times to do" % (sum(map(len, by_time.values())), len(by_time)), flush=True)
+
+    def do(item):
+        vt, recs = item
+        valid = dt.datetime.strptime(vt, "%Y%m%d%H")
+        g = fetch.gfs_global(valid, 0, WANT_925)
+        if g is None:
+            return vt, "no gfs"
+        with _lock:
+            _bytes["gfs"] += gfs_bytes(valid, 0, WANT_925)
+        for rec in recs:
+            rows, cols = D.box_index(rec["lat0"], rec["lon0"])
+            th = diag.subsample(th925_box(g["t925"][np.ix_(rows, cols)].astype(float))[sl], 2)
+            b = bytearray((out / (rec["id"] + ".bin")).read_bytes()[:slot * NY * NX])
+            assert len(b) == slot * NY * NX, rec["id"]
+            b += D.quant(th, 240.0, 0.5).tobytes()
+            tmp = out / (rec["id"] + ".tmp")
+            tmp.write_bytes(bytes(b))
+            tmp.replace(out / (rec["id"] + ".bin"))
+            with np.load(WORK / (rec["id"] + ".npz")) as z:
+                m = {k: z[k] for k in z.files}
+            m["th925"] = th.astype(np.float32)
+            np.savez_compressed(WORK / (rec["id"] + ".tmp.npz"), **m)
+            (WORK / (rec["id"] + ".tmp.npz")).replace(WORK / (rec["id"] + ".npz"))
+        return vt, "ok %d" % len(recs)
+
+    with ThreadPoolExecutor(workers) as ex:
+        for n, (vt, res) in enumerate(ex.map(do, sorted(by_time.items())), 1):
+            print(n, len(by_time), vt, res, "gfs %.2f GB" % (_bytes["gfs"] / 1e9), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "deck"))
@@ -349,8 +405,11 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--rehint", action="store_true", help="no downloads, no rebuild: rewrite the hints of the deck's manifest from the cases' own .bin (weak signals not quoted)")
     ap.add_argument("--manifest-only", action="store_true", help="no downloads: write the manifest from the cases already built")
+    ap.add_argument("--th925", action="store_true", help="swap 850 theta-e for 925 theta in the built cases (TMP:925 mb only); then run --manifest-only")
     a = ap.parse_args()
     out = Path(a.out)
+    if a.th925:
+        return swap925(out, a.workers)
     if a.rehint:
         return rehint(out)
     out.mkdir(parents=True, exist_ok=True)
