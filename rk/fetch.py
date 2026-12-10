@@ -24,7 +24,7 @@ GEFS_MEMBERS = sources.GEFS_MEMBERS
 _CROP = {k: crop(k) for k in BASINS}
 
 # the marine wind page builds at these UTC start times and runs for an hour; stay off the buckets then
-BUILD_WINDOWS = ((2, 15), (8, 15), (14, 15), (20, 15))
+BUILD_WINDOWS = ((1, 30), (7, 30), (13, 30), (19, 30))   # awips-tools #206: builds start :35, 00/12Z wait for ENS ~:43
 _wait_lock = threading.Lock()
 
 
